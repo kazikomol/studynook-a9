@@ -1,119 +1,100 @@
-import { auth } from '@/lib/auth';
-import { Button, Chip } from '@heroui/react';
-import Link from 'next/link';
-import { headers } from 'next/headers';
-import Image from 'next/image';
-import React from 'react';
-import CancelBooking from '@/components/CancelBooking';
+import React from "react";
+import Link from "next/link";
+import { headers } from "next/headers";
+import CancelBooking from "@/components/CancelBooking";
+import RoomImage from "@/components/RoomImage";
+import { auth } from "@/lib/auth";
 
-const NotFound = () => {
-    return (
-        <div className="p-12 text-center bg-slate-50 border border-slate-200 rounded-2xl">
-            <p className="mb-4 text-slate-600 font-medium text-lg">No courses yet</p>
+export const metadata = { title: "StudyNook – My Bookings" };
 
-            <Link href="/rooms">
-                <Button color="primary" className="font-medium">
-                    Browse Courses
-                </Button>
-            </Link>
+const formatHour = (hour) => `${String(hour).padStart(2, "0")}:00`;
+
+async function fetchMyBookings(token) {
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/bookings/my`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export default async function MyBookingsPage() {
+  const headerList = await headers();
+  const tokenResult = await auth.api.getToken({ headers: headerList }).catch(() => null);
+  const token = tokenResult?.token || null;
+  const bookings = token ? await fetchMyBookings(token) : [];
+  const today = new Date().toISOString().split("T")[0];
+
+  return (
+    <section className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
+      <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">My Bookings</h1>
+      <p className="text-slate-600 dark:text-slate-300 mb-8">
+        Your study room bookings, with date, time and total cost.
+      </p>
+
+      {bookings.length === 0 ? (
+        <div className="p-12 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+          <p className="mb-4 text-slate-600 dark:text-slate-300 font-medium text-lg">
+            You have no bookings yet.
+          </p>
+          <Link
+            href="/rooms"
+            className="inline-block bg-blue-600 text-white font-semibold rounded-xl px-5 py-2.5 hover:bg-blue-700"
+          >
+            Browse Rooms
+          </Link>
         </div>
-    );
-};
-
-const MyBookingPage = async () => {
-    const headerList = await headers();
-
-    const { token } = await auth.api.getToken({
-        headers: headerList,
-    });
-
-    const session = await auth.api.getSession({
-        headers: headerList,
-    });
-
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/enrollment/${session?.user?.id}`, {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
-
-    let data = null;
-    if (res.ok) {
-        data = await res.json();
-    }
-
-   
-
-    return (
-        <div className="  px-4 sm:px-6 lg:px-8 py-8 sm:py-12 mb-80">
-            <div className="flex flex-col md:flex-row gap-8 items-start justify-center">
-
-                {/* Enrollments Container */}
-                <div className="w-full md:w-3/4">
-                    <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-6">
-                       My-Bookings
-                    </h1>
-
-                    {data.length === 0 ? (
-                        <NotFound />
-                    ) : (
-                        <div className="space-y-4">
-                            {data.map((data) => (
-                                <div
-                                    key={data?._id || data?.id}
-                                    // Flex container to hold all content
-                                    className="flex items-center gap-4 p-4 sm:p-5 bg-white border border-slate-200 rounded-xl shadow-sm hover:shadow-md transition-shadow duration-200 w-full"
-                                >
-                                    {/* Image Section */}
-                                    {data?.image && (
-                                        <div className="relative w-28 h-20 shrink-0 overflow-hidden rounded-lg bg-slate-100">
-                                            <Image
-                                                src={data.image}
-                                                alt={data?.roomName || "course image"}
-                                                fill
-                                                className="object-cover"
-                                                sizes="112px"
-                                            />
-                                        </div>
-                                    )}
-
-                                    {/* Right Content Area (Grouped details and action) */}
-                                    <div className="flex items-center justify-between w-full">
-                                        
-                                        {/* Course Details (Title, Date, Chip) - Left aligned */}
-                                        <div className="flex flex-col gap-1.5 grow">
-                                            <h3 className="font-semibold text-lg text-slate-900 leading-tight">
-                                                {data?.title || 'Course Title N/A'}
-                                            </h3>
-                                            <p className="text-sm text-slate-500">
-                                                {data?.enrollmentAt ? new Date(data.enrollmentAt).toDateString() : 'Date N/A'}
-                                            </p>
-                                            
-                                            {/* Status Chip goes here */}
-                                            <Chip
-                                                color="success"
-                                                size="sm"
-                                                variant="flat"
-                                                className="font-medium mt-0.5"
-                                            >
-                                                Active
-                                            </Chip>
-                                        </div>
-
-                                        {/* Action Button - Far right aligned */}
-                                        <div className="shrink-0 ml-4">
-                                            <CancelBooking id={data?._id} token={token} />
-                                        </div>
-                                    </div>
-
-                                </div>
-                            ))}
-                        </div>
-                    )}
+      ) : (
+        <div className="space-y-4">
+          {bookings.map((booking) => {
+            const isConfirmed = booking.status === "confirmed";
+            const canCancel = isConfirmed && booking.date >= today;
+            return (
+              <article
+                key={booking._id}
+                className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 sm:p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm"
+              >
+                <div className="relative w-full sm:w-32 h-24 shrink-0 overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800">
+                  <RoomImage src={booking.roomImage} alt={booking.roomName || "Booked study room"} sizes="128px" />
                 </div>
-            </div>
+                <div className="flex-1 min-w-0">
+                  <h2 className="font-semibold text-lg text-slate-900 dark:text-white truncate">
+                    {booking.roomName || "Study Room"}
+                  </h2>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                    {booking.date} · {formatHour(booking.startHour)}–{formatHour(booking.endHour)}
+                  </p>
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 mt-1">
+                    Total Cost: ${booking.totalCost}
+                  </p>
+                  {booking.note ? (
+                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Note: {booking.note}</p>
+                  ) : null}
+                  <span
+                    className={`inline-block mt-2 rounded-full px-3 py-1 text-xs font-bold ${
+                      isConfirmed
+                        ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300"
+                        : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
+                    }`}
+                  >
+                    {booking.status}
+                  </span>
+                </div>
+                {canCancel && (
+                  <div className="shrink-0">
+                    <CancelBooking id={booking._id} token={token} />
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
-    );
-};
-
-export default MyBookingPage;
+      )}
+    </section>
+  );
+}

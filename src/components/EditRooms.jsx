@@ -1,217 +1,157 @@
-'use client';
+"use client";
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
+import { FaEdit } from "react-icons/fa";
+import { AMENITY_OPTIONS } from "@/lib/rooms/data";
 
-import {
-    Button,
-    Input,
-    Label,
-    Modal,
-    Surface,
-    TextField,
-} from '@heroui/react';
-import { DollarSign, Layers, Users } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import React, { useState, useEffect } from 'react';
-import { FaEdit } from 'react-icons/fa';
+export default function EditRooms({ room = {}, token }) {
+  const router = useRouter();
+  const [isOpen, setIsOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [formData, setFormData] = useState({
+    roomName: room?.roomName || "",
+    description: room?.description || "",
+    image: room?.image || "",
+    floor: room?.floor || "",
+    capacity: room?.capacity ?? "",
+    hourlyRate: room?.hourlyRate ?? "",
+  });
+  const [selectedAmenities, setSelectedAmenities] = useState(room?.amenities || []);
 
-const EditRooms = ({ room = {}, token }) => {
-    const [isOpen, setIsOpen] = useState(false);
-    const router = useRouter();
-
-    // Controlled Form State to guarantee capture
-    const [formData, setFormData] = useState({
-        roomName: room?.roomName || '',
-        floor: room?.floor || '',
-        capacity: room?.capacity || '',
-        hourlyRate: room?.hourlyRate || '',
-        description: room?.description || '',
+  const openEditor = () => {
+    setFormData({
+      roomName: room?.roomName || "",
+      description: room?.description || "",
+      image: room?.image || "",
+      floor: room?.floor || "",
+      capacity: room?.capacity ?? "",
+      hourlyRate: room?.hourlyRate ?? "",
     });
+    setSelectedAmenities(room?.amenities || []);
+    setIsOpen(true);
+  };
 
-    const [selectedAmenities, setSelectedAmenities] = useState(room?.amenities || []);
-    const [isLoading, setIsLoading] = useState(false);
+  const handleChange = (e) =>
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
-    // Sync state when props change
-    useEffect(() => {
-        if (room) {
-            setFormData({
-                roomName: room.roomName || '',
-                floor: room.floor || '',
-                capacity: room.capacity || '',
-                hourlyRate: room.hourlyRate || '',
-                description: room.description || '',
-            });
-            setSelectedAmenities(room.amenities || []);
-        }
-    }, [room]);
-
-    const onOpen = () => setIsOpen(true);
-    const onCloseModal = () => setIsOpen(false);
-
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData((prev) => ({
-            ...prev,
-            [name]: value,
-        }));
-    };
-
-    const handleUpdateRoom = async (e) => {
-        e.preventDefault();
-
-        if (!room?._id) {
-            console.error('Room ID is missing.');
-            return;
-        }
-
-        setIsLoading(true);
-
-        const updatedData = {
-            roomName: formData.roomName,
-            description: formData.description,
-            floor: formData.floor,
-            capacity: Number(formData.capacity),
-            hourlyRate: Number(formData.hourlyRate),
-            amenities: selectedAmenities,
-        };
-
-        try {
-            const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-            const res = await fetch(`${apiUrl}/rooms/${room._id}`, {
-                method: 'PATCH',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: token ? `Bearer ${token}` : '',
-                },
-                body: JSON.stringify(updatedData),
-            });
-
-            if (res.ok) {
-                onCloseModal();
-                router.refresh();
-            } else {
-                const errorData = await res.json().catch(() => ({}));
-                console.error('Server failed to update room:', res.status, errorData);
-            }
-        } catch (error) {
-            console.error('Error updating room:', error);
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    return (
-        <div>
-            <Button
-                onPress={onOpen}
-                className="w-full rounded-xl bg-white px-6 py-3 font-semibold text-slate-700 transition-all duration-300 hover:bg-slate-100 border border-slate-300 cursor-pointer"
-            >
-                <span className="flex items-center justify-center gap-3">
-                    <FaEdit /> Edit
-                </span>
-            </Button>
-
-            <Modal isOpen={isOpen} onOpenChange={setIsOpen}>
-                <Modal.Backdrop>
-                    <Modal.Container placement="auto">
-                        <Modal.Dialog className="bg-white sm:max-w-lg">
-                            <Modal.CloseTrigger onClick={onCloseModal} />
-                            <Modal.Header >
-                                <Modal.Heading >Edit Room Details</Modal.Heading>
-                                <p className="mt-1.5 text-sm leading-5 text-muted">
-                                    Update the details below to save changes to this room.
-                                </p>
-                            </Modal.Header>
-                            <Modal.Body className="bg-white p-6">
-                                <Surface variant="default">
-                                    <form id="edit-room-form" onSubmit={handleUpdateRoom} className="bg-white flex flex-col gap-4">
-                                        <TextField className="w-full" variant="secondary">
-                                            <Label>Room Name</Label>
-                                            <Input className='bg-white border border-default'
-                                                name="roomName"
-                                                value={formData.roomName}
-                                                onChange={handleChange}
-                                                placeholder="Enter room name"
-                                                required
-                                            />
-                                        </TextField>
-
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <TextField className="w-full" variant="secondary">
-                                                <Label>Floor</Label>
-                                                <div className="flex items-center gap-2">
-                                                    <Layers className="text-slate-400" size={20} />
-                                                    <Input
-                                                    className='bg-white border border-default'
-                                                        name="floor"
-                                                        value={formData.floor}
-                                                        onChange={handleChange}
-                                                        placeholder="e.g. 3rd Floor"
-                                                        required
-                                                    />
-                                                </div>
-                                            </TextField>
-
-                                            <TextField className="w-full" variant="secondary">
-                                                <Label>Capacity</Label>
-                                                <div className="flex items-center gap-2">
-                                                    <Users className="text-slate-400" size={20} />
-                                                    <Input
-                                                    className='bg-white border border-default'
-                                                        name="capacity"
-                                                        type="number"
-                                                        value={formData.capacity}
-                                                        onChange={handleChange}
-                                                        placeholder="e.g. 10"
-                                                        required
-                                                    />
-                                                </div>
-                                            </TextField>
-                                        </div>
-
-                                        <TextField className="w-full" variant="secondary">
-                                            <Label>Hourly Rate ($)</Label>
-                                            <div className="flex items-center gap-2">
-                                                <DollarSign className="text-slate-400" size={20} />
-                                                <Input
-                                                className='bg-white border border-default'
-                                                    name="hourlyRate"
-                                                    type="number"
-                                                    value={formData.hourlyRate}
-                                                    onChange={handleChange}
-                                                    placeholder="e.g. 50"
-                                                    required
-                                                />
-                                            </div>
-                                        </TextField>
-
-                                        <TextField className="w-full" variant="secondary">
-                                            <Label>Description</Label>
-                                            <Input
-
-                                            className='bg-white border border-default'
-                                            
-                                                name="description"
-                                                value={formData.description}
-                                                onChange={handleChange}
-                                                placeholder="Enter description"
-                                            />
-                                        </TextField>
-                                    </form>
-                                </Surface>
-                            </Modal.Body>
-                            <Modal.Footer>
-                                <Button type="button" variant="secondary" onClick={onCloseModal}>
-                                    Cancel
-                                </Button>
-                                <Button type="submit" form="edit-room-form" isDisabled={isLoading}>
-                                    {isLoading ? 'Saving...' : 'Save Changes'}
-                                </Button>
-                            </Modal.Footer>
-                        </Modal.Dialog>
-                    </Modal.Container>
-                </Modal.Backdrop>
-            </Modal>
-        </div>
+  const toggleAmenity = (amenity, checked) =>
+    setSelectedAmenities((prev) =>
+      checked ? [...prev, amenity] : prev.filter((item) => item !== amenity)
     );
-};
 
-export default EditRooms;
+  const handleUpdateRoom = async (e) => {
+    e.preventDefault();
+    if (!room?._id) return;
+    setIsLoading(true);
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/rooms/${room._id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          roomName: formData.roomName.trim(),
+          description: formData.description.trim(),
+          image: formData.image.trim(),
+          floor: formData.floor.trim(),
+          capacity: Number(formData.capacity),
+          hourlyRate: Number(formData.hourlyRate),
+          amenities: selectedAmenities,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data?.message || "Failed to update room.");
+        return;
+      }
+      toast.success("Room updated successfully");
+      setIsOpen(false);
+      router.refresh();
+    } catch {
+      toast.error("Failed to update room.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const inputClass =
+    "w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:border-blue-600";
+  const labelClass = "block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1";
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={openEditor}
+        className="w-full rounded-xl bg-white dark:bg-slate-800 px-4 py-2.5 font-semibold text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center gap-2"
+      >
+        <FaEdit /> Edit
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6" role="dialog" aria-modal="true">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl max-h-full overflow-y-auto">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">Edit Room Details</h2>
+            <p className="mt-1 text-sm text-slate-500">Update the details below to save changes to this room.</p>
+
+            <form onSubmit={handleUpdateRoom} className="mt-5 space-y-4">
+              <div>
+                <label htmlFor="edit-roomName" className={labelClass}>Room Name</label>
+                <input id="edit-roomName" name="roomName" required value={formData.roomName} onChange={handleChange} className={inputClass} />
+              </div>
+              <div>
+                <label htmlFor="edit-description" className={labelClass}>Description</label>
+                <textarea id="edit-description" name="description" required value={formData.description} onChange={handleChange} className="w-full min-h-24 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:border-blue-600" />
+              </div>
+              <div>
+                <label htmlFor="edit-image" className={labelClass}>Image URL</label>
+                <input id="edit-image" name="image" type="url" required value={formData.image} onChange={handleChange} placeholder="https://example.com/room-image.jpg" className={inputClass} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="edit-floor" className={labelClass}>Floor</label>
+                  <input id="edit-floor" name="floor" required value={formData.floor} onChange={handleChange} placeholder="e.g. 3rd Floor" className={inputClass} />
+                </div>
+                <div>
+                  <label htmlFor="edit-capacity" className={labelClass}>Capacity</label>
+                  <input id="edit-capacity" name="capacity" type="number" min="1" required value={formData.capacity} onChange={handleChange} className={inputClass} />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="edit-hourlyRate" className={labelClass}>Hourly Rate ($)</label>
+                <input id="edit-hourlyRate" name="hourlyRate" type="number" min="0" step="0.01" required value={formData.hourlyRate} onChange={handleChange} className={inputClass} />
+              </div>
+              <fieldset>
+                <legend className={labelClass}>Amenities</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {AMENITY_OPTIONS.map((amenity) => (
+                    <label key={amenity} className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedAmenities.includes(amenity)}
+                        onChange={(e) => toggleAmenity(amenity, e.target.checked)}
+                        className="w-4 h-4 accent-blue-600"
+                      />
+                      {amenity}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <div className="flex gap-2 pt-1">
+                <button type="button" onClick={() => setIsOpen(false)} className="flex-1 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200">
+                  Cancel
+                </button>
+                <button type="submit" disabled={isLoading} className="flex-1 h-11 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700 disabled:opacity-60">
+                  {isLoading ? "Saving…" : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

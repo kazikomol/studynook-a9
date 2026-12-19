@@ -1,84 +1,77 @@
 "use client";
-
-import { useState } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertDialog, Button } from "@heroui/react";
+import toast from "react-hot-toast";
 
-const CancelEnrollButton = ({ id, token }) => {
+export default function CancelBooking({ id, token }) {
+  const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
-  const handleCancel = async (close) => {
+  const handleCancel = async () => {
     setIsLoading(true);
     try {
       const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/enrollment/${id}`,
+        `${process.env.NEXT_PUBLIC_API_URL}/api/bookings/${id}/cancel`,
         {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${token}` },
         }
       );
-
-      if (res.ok) {
-        close();
-        router.refresh();
-      } else {
-        console.error("Failed to cancel Booking:", res.statusText);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data?.message || "Failed to cancel booking.");
+        return;
       }
-    } catch (error) {
-      console.error("Failed to cancel booking:", error);
+      toast.success("Booking cancelled");
+      setIsOpen(false);
+      router.refresh();
+    } catch {
+      toast.error("Failed to cancel booking.");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <AlertDialog>
-      <Button className="border border-red-400" color="danger" variant="light" size="sm">
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="rounded-xl border border-red-300 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
+      >
         Cancel
-      </Button>
-      <AlertDialog.Backdrop>
-        <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-100 bg-white">
-            {({ close }) => (
-              <>
-                <AlertDialog.CloseTrigger />
-                <AlertDialog.Header>
-                  <AlertDialog.Icon status="danger" />
-                  <AlertDialog.Heading>Confirm Cancellation</AlertDialog.Heading>
-                </AlertDialog.Header>
-                <AlertDialog.Body>
-                  <p className="text-slate-600">
-                    Are you sure you want to cancel this    Booking? This action cannot be undone and you will lose access to the course materials.
-                  </p>
-                </AlertDialog.Body>
-                <AlertDialog.Footer>
-                  <Button
-                  className='text-white'
-                    slot="close"
-                    variant="tertiary"
-                    isDisabled={isLoading}
-                  >
-                    Keep Booking
-                  </Button>
-                  <Button
-                    color="danger"
-                    className="font-bold"
-                    isLoading={isLoading}
-                    onPress={() => handleCancel(close)}
-                  >
-                    Yes, Cancel
-                  </Button>
-                </AlertDialog.Footer>
-              </>
-            )}
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
-    </AlertDialog>
-  );
-};
+      </button>
 
-export default CancelEnrollButton;
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Confirm Cancellation</h2>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              Are you sure you want to cancel this booking? The time slot will
+              become available for other students.
+            </p>
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={() => setIsOpen(false)}
+                className="flex-1 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200"
+              >
+                Keep Booking
+              </button>
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={handleCancel}
+                className="flex-1 h-11 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 disabled:opacity-60"
+              >
+                {isLoading ? "Cancelling…" : "Yes, Cancel"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
