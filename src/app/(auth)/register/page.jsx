@@ -1,173 +1,158 @@
-"use client"
+"use client";
+import React, { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
+import { FaGoogle } from "react-icons/fa";
+import { authClient } from "@/lib/auth-client";
 
-import { Button, Description, FieldError, Form, Input, Label, TextField } from '@heroui/react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import React from 'react';
-import { FaGoogle } from 'react-icons/fa';
+function validatePassword(password) {
+  if (password.length < 6) return "Password must be at least 6 characters.";
+  if (!/[A-Z]/.test(password)) return "Password must contain at least one uppercase letter.";
+  if (!/[a-z]/.test(password)) return "Password must contain at least one lowercase letter.";
+  return null;
+}
 
-import toast from 'react-hot-toast';
-import { authClient } from '@/lib/auth-client';
+export default function RegisterPage() {
+  const router = useRouter();
+  const [passwordError, setPasswordError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-const RegisterPage = () => {
-    const router = useRouter();
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    const name = String(formData.get("name") || "").trim();
+    const email = String(formData.get("email") || "").trim();
+    const image = String(formData.get("image") || "").trim();
+    const password = String(formData.get("password") || "");
 
-    const handleRegister = async (e) => {
-        e.preventDefault();
+    const error = validatePassword(password);
+    setPasswordError(error || "");
+    setFormError("");
+    if (error) return;
 
-        const formData = new FormData(e.currentTarget);
-        const user = Object.fromEntries(formData.entries());
+    setIsLoading(true);
+    try {
+      const { data, error: signUpError } = await authClient.signUp.email({
+        name,
+        email,
+        password,
+        image,
+      });
+      if (signUpError) {
+        const message = signUpError.message || "Failed to create account.";
+        setFormError(message);
+        toast.error(message);
+        return;
+      }
+      if (data) {
+        toast.success("Registration successful! Please login.");
+        router.push("/login");
+      }
+    } catch {
+      setFormError("Failed to create account.");
+      toast.error("Failed to create account.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-        const { data, error } = await authClient.signUp.email({
-            name: user.name,
-            email: user.email,
-            password: user.password,
-            image: user.ImageUrl,
-            
-        });
+  const handleGoogleSignIn = async () => {
+    try {
+      await authClient.signIn.social({ provider: "google", callbackURL: "/" });
+    } catch {
+      toast.error("Failed to initiate Google sign-in");
+    }
+  };
 
-        console.log({ data, error });
+  const inputClass =
+    "w-full h-12 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/10";
+  const labelClass = "block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5";
 
-        if (data) {
-            toast.success("Account created successfully! ");
-            router.push("/login");
-        }
-        if (error) {
-            toast.error("Error creating account: " + error.message);
-        }
-    };
-
-    const handleGoogleSignIn = async () => {
-        await authClient.signIn.social({
-            provider: "google",
-            callbackURL: "/",
-        });
-    };
-
-    return (
-        <div className="min-h-[80vh] flex flex-col py-12">
-            <div className="grow flex items-center justify-center p-4">
-                <div className="w-full max-w-md">
-                    <div className="bg-white p-10 rounded-[2.5rem] border border-slate-200 shadow-2xl space-y-8 relative overflow-hidden">
-                        <div className="absolute top-0 right-0 w-32 h-32  rounded-full -mr-16 -mt-16 blur-3xl"></div>
-
-                        <div className="text-center space-y-2 relative">
-                            <h2 className="text-3xl font-black tracking-tight text-slate-900">
-                                Join <span className="text-blue-600">Studynook</span>
-                            </h2>
-                            <p className="text-slate-500 font-medium">Create your account to create and book your study space</p>
-                        </div>
-
-                        <Form
-                            onSubmit={handleRegister}
-                            className="space-y-6"
-                        >
-                            <TextField
-        isRequired
-        name="name"
-        type="text"
-        
-      >
-        <Label>Name</Label>
-        <Input placeholder="John Doe" className={"bg-white"} />
-        <FieldError />
-      </TextField>
-      <TextField
-        isRequired
-        name="ImageUrl"
-        type="url"
-        
-      >
-        <Label>Image URL</Label>
-        <Input placeholder="https://example.com/image.jpg" className={"bg-white"}/>
-        <FieldError />
-      </TextField>
-      <TextField
-        isRequired
-        name="email"
-        type="email"
-        validate={(value) => {
-          if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(value)) {
-            return "Please enter a valid email address";
-          }
-          return null;
-        }}
-      >
-        <Label>Email</Label>
-        <Input placeholder="john@example.com" className={"bg-white"}/>
-        <FieldError />
-      </TextField>
-      <TextField
-        isRequired
-        minLength={8}
-        name="password"
-        type="password"
-        validate={(value) => {
-          if (value.length < 8) {
-            return "Password must be at least 8 characters";
-          }
-          if (!/[A-Z]/.test(value)) {
-            return "Password must contain at least one uppercase letter";
-          }
-          if (!/[0-9]/.test(value)) {
-            return "Password must contain at least one number";
-          }
-          return null;
-        }}
-      >
-        <Label>Password</Label>
-        <Input placeholder="Enter your password"className={"bg-white"} />
-        <Description>Must be at least 8 characters with 1 uppercase and 1 number</Description>
-        <FieldError />
-      </TextField>
-
-                            <div className="flex flex-col gap-2">
-                                <Button color="primary" className="w-full font-bold" type="submit">
-                                    Create an account
-                                </Button>
-                                <Button className="justify-center w-full text-red-500 font-semibold" type="reset" variant="bordered">
-                                    Reset
-                                </Button>
-
-                                <div className="relative my-2">
-                                    <div className="absolute inset-0 flex items-center">
-                                        <span className="w-full border-t border-slate-100"></span>
-                                    </div>
-                                    <div className="relative flex justify-center text-xs uppercase">
-                                        <span className="bg-white px-4 text-slate-400 font-bold tracking-widest">Or with email</span>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-4">
-                                    <Button
-                                        type="button"
-                                        onClick={handleGoogleSignIn}
-                                        variant="bordered"
-                                        className="w-full h-12 font-bold rounded-2xl border-slate-200 hover:bg-slate-50 transition-colors gap-3"
-                                    >
-                                        <FaGoogle />
-                                        Continue with Google
-                                    </Button>
-                                </div>
-
-                                <div className="text-center pt-2">
-                                    <p className="text-sm text-slate-500 font-medium">
-                                        Already have an account?{' '}
-                                        <Link
-                                            href="/login"
-                                            className="text-blue-600 font-black hover:underline underline-offset-4 transition-all"
-                                        >
-                                            Sign in
-                                        </Link>
-                                    </p>
-                                </div>
-                            </div>
-                        </Form>
-                    </div>
-                </div>
-            </div>
+  return (
+    <div className="min-h-[85vh] flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md p-8 sm:p-10 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl rounded-3xl">
+        <div className="text-center mb-8">
+          <h1 className="text-3xl font-black text-slate-900 dark:text-white">
+            Join <span className="text-blue-600">StudyNook</span>
+          </h1>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 font-medium">
+            Create your account to list and book study spaces.
+          </p>
         </div>
-    );
-};
 
-export default RegisterPage;
+        <form onSubmit={handleRegister} className="flex flex-col gap-5" noValidate>
+          <div>
+            <label htmlFor="register-name" className={labelClass}>Name</label>
+            <input id="register-name" name="name" type="text" required placeholder="John Doe" className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor="register-email" className={labelClass}>Email</label>
+            <input id="register-email" name="email" type="email" required placeholder="john@example.com" className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor="register-image" className={labelClass}>Photo URL</label>
+            <input id="register-image" name="image" type="url" required placeholder="https://example.com/image.jpg" className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor="register-password" className={labelClass}>Password</label>
+            <input
+              id="register-password"
+              name="password"
+              type="password"
+              required
+              placeholder="Enter your password"
+              className={inputClass}
+              onChange={(e) => setPasswordError(validatePassword(e.target.value) || "")}
+            />
+            <p className="mt-1.5 text-xs text-slate-400">
+              At least 6 characters with one uppercase and one lowercase letter.
+            </p>
+            {passwordError && <p className="mt-1 text-xs font-medium text-red-500">{passwordError}</p>}
+          </div>
+          {formError && (
+            <p className="rounded-xl bg-red-50 dark:bg-red-950 px-4 py-3 text-sm font-medium text-red-600 dark:text-red-300">
+              {formError}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md shadow-blue-500/20 disabled:opacity-60"
+          >
+            {isLoading ? "Registering…" : "Register"}
+          </button>
+
+          <div className="relative flex items-center justify-center my-1">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-slate-200 dark:border-slate-700" />
+            </div>
+            <span className="relative bg-white dark:bg-slate-900 px-3 text-xs font-semibold uppercase text-slate-400 tracking-wider">
+              Or continue with
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            className="w-full h-12 font-semibold rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-3 text-slate-700 dark:text-slate-200"
+          >
+            <FaGoogle className="text-red-500 text-lg" />
+            Continue with Google
+          </button>
+        </form>
+
+        <div className="text-center mt-8 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">
+            Already have an account?{" "}
+            <Link href="/login" className="text-blue-600 font-bold hover:underline underline-offset-4">
+              Login
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
